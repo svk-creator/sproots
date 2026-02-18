@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Spelling Bee: Roots / Prefixes / Suffixes</title>
+  <style>
+    :root { --bg:#0b0f17; --card:#121a27; --muted:#9fb0c3; --text:#e8f0ff; --accent:#7dd3fc; --ok:#86efac; --bad:#fca5a5; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; background:var(--bg); color:var(--text); }
+    header { padding:18px 16px; border-bottom:1px solid #1f2a3a; }
+    h1 { margin:0; font-size:18px; letter-spacing:.2px; }
+    main { max-width: 980px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .card { background:var(--card); border:1px solid #1f2a3a; border-radius:14px; padding:14px; }
+    input, select, button, textarea {
+      background:#0f1623; color:var(--text); border:1px solid #243246; border-radius:10px;
+      padding:10px 12px; font-size:14px;
+    }
+    input::placeholder { color:#6e8097; }
+    button { cursor:pointer; }
+    button.primary { border-color:#2a4a62; background: #0e2233; }
+    button.primary:hover { border-color:#3a6b8f; }
+    button.ghost { background:transparent; }
+    .pill { display:inline-flex; gap:6px; align-items:center; padding:4px 10px; border-radius:999px; border:1px solid #253449; color:var(--muted); font-size:12px; }
+    .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap:10px; }
+    .term { font-size:18px; font-weight:700; letter-spacing:.2px; }
+    .meaning { color:var(--muted); margin-top:6px; line-height:1.35; }
+    .meta { margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; color:var(--muted); font-size:12px; }
+    .k { color: var(--accent); }
+    .small { font-size:12px; color:var(--muted); }
+    .ok { color: var(--ok); }
+    .bad { color: var(--bad); }
+    .split { display:grid; grid-template-columns: 1fr; gap:12px; }
+    @media (min-width: 860px){ .split { grid-template-columns: 1.25fr .75fr; } }
+    .hr { height:1px; background:#1f2a3a; margin:12px 0; }
+    .hint { color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+    /* Flip cards (tap anywhere) */
+    .flip { perspective: 1000px; cursor:pointer; border-radius:14px; outline:none; -webkit-tap-highlight-color: transparent; }
+    .flip:focus-visible { box-shadow: 0 0 0 3px rgba(125,211,252,.25); }
+    .flip-inner { display:grid; width:100%; transition: transform .55s; transform-style:preserve-3d; }
+    .flip.is-flipped .flip-inner { transform: rotateY(180deg); }
+    .flip-face { grid-area: 1 / 1; padding:14px; border-radius:14px; background:var(--card); border:1px solid #1f2a3a; backface-visibility:hidden; max-height: 340px; overflow:auto; }
+    .flip-back { transform: rotateY(180deg); }
+    .flip-hint { margin-top:8px; font-size:12px; color:var(--muted); }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Roots / Prefixes / Suffixes Trainer</h1>
+  <div class="small">Single-file HTML app • tap any card to flip • progress saved locally</div>
+</header>
+
+<main class="split">
+  <section class="card">
+    <div class="row">
+      <input id="q" style="flex:1; min-width:240px" placeholder="Search: form, meaning, examples (e.g., 'write', 'graph', 'anti')" />
+      <select id="type">
+        <option value="all">All</option>
+        <optgroup label="Prefix">
+          <option value="prefix">All Prefixes</option>
+          <option value="prefix:AD">Prefix A–D</option>
+          <option value="prefix:EH">Prefix E–H</option>
+          <option value="prefix:IL">Prefix I–L</option>
+          <option value="prefix:MP">Prefix M–P</option>
+          <option value="prefix:QT">Prefix Q–T</option>
+          <option value="prefix:UZ">Prefix U–Z</option>
+        </optgroup>
+        <optgroup label="Root">
+          <option value="root">All Roots</option>
+          <option value="root:AD">Root A–D</option>
+          <option value="root:EH">Root E–H</option>
+          <option value="root:IL">Root I–L</option>
+          <option value="root:MP">Root M–P</option>
+          <option value="root:QT">Root Q–T</option>
+          <option value="root:UZ">Root U–Z</option>
+        </optgroup>
+        <optgroup label="Suffix">
+          <option value="suffix">All Suffixes</option>
+          <option value="suffix:AD">Suffix A–D</option>
+          <option value="suffix:EH">Suffix E–H</option>
+          <option value="suffix:IL">Suffix I–L</option>
+          <option value="suffix:MP">Suffix M–P</option>
+          <option value="suffix:QT">Suffix Q–T</option>
+          <option value="suffix:UZ">Suffix U–Z</option>
+        </optgroup>
+      </select>
+      <button class="primary" id="modeBtn">Switch to Quiz</button>
+      <button class="ghost" id="resetBtn" title="Clears saved stats">Reset Stats</button>
+    </div>
+
+    <div class="hr"></div>
+
+    <div id="browse">
+      <div class="row" style="justify-content:space-between">
+        <div class="small">Showing <span id="count"></span> items</div>
+        <div class="small">Dataset: 951 entries parsed from the PDF.</div>
+      </div>
+      <div style="margin-top:10px" class="grid" id="list"></div>
+    </div>
+
+    <div id="quiz" style="display:none">
+      <div class="row" style="justify-content:space-between">
+        <div class="pill">Quiz Mode</div>
+        <div class="small">Weighted by what you miss (more misses → shows more often)</div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div id="quizCard" class="card" style="background:#0f1623">
+        <div class="small">Meaning</div>
+        <div id="quizMeaning" style="margin-top:6px; font-size:18px; line-height:1.35"></div>
+        <div class="meta">
+          <span class="pill">Type: <b class="k" id="quizType"></b></span>
+          <span class="pill">Examples: <span id="quizExamples"></span></span>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="row">
+          <input id="answer" style="flex:1; min-width:220px" placeholder="Type the morpheme (e.g., 'scrib', 'anti-', '-ology')" />
+          <button class="primary" id="checkBtn">Check</button>
+          <button id="revealBtn">Reveal</button>
+          <button id="nextBtn">Next</button>
+        </div>
+
+        <div id="feedback" class="small" style="margin-top:10px"></div>
+        <div class="small hint" style="margin-top:6px">
+          Acceptable formats: <span class="mono">anti</span>, <span class="mono">anti-</span>, <span class="mono">-ology</span>.
+        </div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div class="row" style="justify-content:space-between">
+        <div class="small">
+          Session: <span class="ok" id="sessionCorrect">0</span> correct • <span class="bad" id="sessionWrong">0</span> wrong
+        </div>
+        <div class="small">
+          Saved totals: <span id="totals"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="card">
+    <div class="pill">Dataset</div>
+    <p class="small" style="margin-top:10px; line-height:1.5">
+      This build loads the full morpheme list from <span class="mono">morphemes_from_pdf.js</span>.
+      You can later replace it with a cleaned/expanded dataset (e.g., adding 5–10 curated examples per entry).
+    </p>
+    <div class="hr"></div>
+    <div class="small mono" style="white-space:pre-wrap; line-height:1.45" id="exampleSchema"></div>
+  </aside>
+</main>
+
+<!-- Load the full dataset first -->
+<script src="morphemes_from_pdf.js"></script>
+
+<script>
+/** 1) SIMPLE LOCAL STATS (persisted) **/
+const LS_KEY = "morpheme_stats_v1";
+const stats = loadStats(); // { [id]: { correct, wrong } }
+
+function loadStats(){
+  try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch { return {}; }
+}
+function saveStats(){
+  localStorage.setItem(LS_KEY, JSON.stringify(stats));
+}
+function clearStats(){
+  localStorage.removeItem(LS_KEY);
+  location.reload();
+}
+
+/** 2) UI STATE **/
+let mode = "browse"; // browse | quiz
+let current = null;
+let sessionCorrect = 0, sessionWrong = 0;
+
+const el = (id) => document.getElementById(id);
+const qEl = el("q");
+const typeEl = el("type");
+const listEl = el("list");
+const countEl = el("count");
+const modeBtn = el("modeBtn");
+const resetBtn = el("resetBtn");
+
+const browseWrap = el("browse");
+const quizWrap = el("quiz");
+
+const quizMeaning = el("quizMeaning");
+const quizType = el("quizType");
+const quizExamples = el("quizExamples");
+const answerEl = el("answer");
+const feedbackEl = el("feedback");
+const checkBtn = el("checkBtn");
+const revealBtn = el("revealBtn");
+const nextBtn = el("nextBtn");
+const totalsEl = el("totals");
+const sessionCorrectEl = el("sessionCorrect");
+const sessionWrongEl = el("sessionWrong");
+
+el("exampleSchema").textContent =
+`Example entry shape:
+{
+  "id": "root-graph",
+  "type": "root",
+  "form": "graph",
+  "meaning": "write; draw",
+  "examples": ["autograph","graphite","telegraph"]
+}`;
+
+/** 3) FILTER + RENDER **/
+function normalize(s){
+  return (s || "").toLowerCase().trim();
+}
+function firstLetter(form){
+  const s = (form || "").toLowerCase();
+  const m = s.match(/[a-z]/); // skips leading '-' etc.
+  return m ? m[0] : "";
+}
+
+function parseTypeFilter(value){
+  if (!value || value === "all") return { type: "all", range: null };
+  const parts = value.split(":");
+  return { type: parts[0], range: parts[1] || null };
+}
+
+function filtered(){
+  const q = normalize(qEl.value);
+  const { type, range } = parseTypeFilter(typeEl.value);
+
+  return MORPHEMES.filter(m => {
+    if (type !== "all" && m.type !== type) return false;
+
+    if (range){
+      const fl = firstLetter(m.form);
+      if (!fl) return false;
+      const start = range[0].toLowerCase();
+      const end = range[1].toLowerCase();
+      if (!(fl >= start && fl <= end)) return false;
+    }
+
+    if (!q) return true;
+
+    const hay = [
+      m.type, m.form, m.meaning, ...(m.examples || [])
+    ].join(" ").toLowerCase();
+
+    return hay.includes(q);
+  });
+}
+
+function getTotals(){
+  let c=0,w=0;
+  for (const id in stats){
+    c += stats[id]?.correct || 0;
+    w += stats[id]?.wrong || 0;
+  }
+  return {c,w};
+}
+
+function renderBrowse(){
+  const items = filtered();
+  countEl.textContent = items.length;
+  listEl.innerHTML = items.map(m => {
+    const s = stats[m.id] || {correct:0, wrong:0};
+    return `
+      <div class="flip" tabindex="0" role="button" aria-label="Flip card">
+        <div class="flip-inner">
+          <div class="flip-face flip-front">
+            <div class="row" style="justify-content:space-between">
+              <div class="term">${escapeHtml(m.form)}</div>
+              <span class="pill">${m.type}</span>
+            </div>
+            <div class="flip-hint">Tap to reveal meaning & examples</div>
+            <div class="meta" style="margin-top:12px">
+              <span class="pill">✅ ${s.correct}</span>
+              <span class="pill">❌ ${s.wrong}</span>
+            </div>
+          </div>
+
+          <div class="flip-face flip-back">
+            <div class="row" style="justify-content:space-between">
+              <div class="term">${escapeHtml(m.form)}</div>
+              <span class="pill">${m.type}</span>
+            </div>
+            <div class="meaning">${escapeHtml(m.meaning || "—")}</div>
+
+            <div class="small" style="margin-top:10px">
+              <span class="k">Examples:</span> ${(m.examples||[]).map(escapeHtml).join(", ") || "—"}
+            </div>
+
+            <div class="meta">
+              <span class="pill">✅ ${s.correct}</span>
+              <span class="pill">❌ ${s.wrong}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  bindFlipCards();
+}
+
+function bindFlipCards(){
+  const cards = listEl.querySelectorAll(".flip");
+  for (const card of cards){
+    card.addEventListener("click", () => card.classList.toggle("is-flipped"));
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        card.classList.toggle("is-flipped");
+      }
+    });
+  }
+}
+
+
+/** 4) QUIZ (weighted random: more wrong => more likely) **/
+function weightFor(id){
+  const s = stats[id] || {correct:0, wrong:0};
+  return Math.max(1, 1 + (s.wrong*2) - (s.correct*0.25));
+}
+function pickNext(){
+  const pool = filtered();
+  if (!pool.length) return null;
+
+  const weights = pool.map(m => weightFor(m.id));
+  const total = weights.reduce((a,b)=>a+b,0);
+  let r = Math.random() * total;
+  for (let i=0;i<pool.length;i++){
+    r -= weights[i];
+    if (r <= 0) return pool[i];
+  }
+  return pool[pool.length-1];
+}
+
+function showQuizCard(m){
+  current = m;
+  feedbackEl.textContent = "";
+  answerEl.value = "";
+  quizMeaning.textContent = m.meaning || "—";
+  quizType.textContent = m.type;
+  quizExamples.textContent = (m.examples||[]).join(", ") || "—";
+  answerEl.focus();
+  updateTotals();
+}
+
+function canonicalizeAnswer(s){
+  let x = normalize(s);
+  x = x.replace(/\s+/g,"");
+  x = x.replace(/^-/,"");
+  x = x.replace(/-$/,"");
+  return x;
+}
+function canonicalizeForm(form){
+  // Accept variants written with: "/", "or", "also", commas/semicolons, etc.
+  // Examples: "acr- or acro- also akr- or akro-" ; "scrib / script" ; "-acousia or -acusia"
+  const raw = (form || "").toLowerCase();
+
+  const delimited = raw
+    .replace(/[()\[\]]/g, " ")
+    .replace(/\s*(?:\/|;|,)\s*/g, "|")
+    .replace(/\s+or\s+/g, "|")
+    .replace(/\s+also\s+/g, "|");
+
+  const tokens = [];
+  for (const chunk of delimited.split("|")){
+    const c = chunk.trim();
+    if (!c) continue;
+
+    // pull out morpheme-like tokens, preserving optional leading/trailing hyphen
+    const found = c.match(/-?[a-z]+-?/g) || [];
+    for (const f of found){
+      const canon = canonicalizeAnswer(f);
+      if (canon && !tokens.includes(canon)) tokens.push(canon);
+    }
+  }
+  return tokens;
+}
+
+function mark(correct){
+  if (!current) return;
+  stats[current.id] = stats[current.id] || {correct:0, wrong:0};
+  if (correct){
+    stats[current.id].correct++;
+    sessionCorrect++;
+    feedbackEl.innerHTML = `<span class="ok">Correct.</span> ${escapeHtml(current.form)} → ${escapeHtml(current.meaning || "")}`;
+  } else {
+    stats[current.id].wrong++;
+    sessionWrong++;
+    feedbackEl.innerHTML = `<span class="bad">Not quite.</span> Answer: <b>${escapeHtml(current.form)}</b> → ${escapeHtml(current.meaning || "")}`;
+  }
+  saveStats();
+  sessionCorrectEl.textContent = sessionCorrect;
+  sessionWrongEl.textContent = sessionWrong;
+  updateTotals();
+}
+
+function check(){
+  if (!current) return;
+  const guess = canonicalizeAnswer(answerEl.value);
+  const acceptable = canonicalizeForm(current.form);
+  const ok = acceptable.includes(guess) && guess.length > 0;
+  mark(ok);
+}
+
+function reveal(){
+  if (!current) return;
+  feedbackEl.innerHTML = `Answer: <b>${escapeHtml(current.form)}</b> → ${escapeHtml(current.meaning || "")}`;
+}
+
+function next(){
+  const m = pickNext();
+  if (!m){
+    feedbackEl.textContent = "No items match your current filter/search.";
+    return;
+  }
+  showQuizCard(m);
+}
+
+function updateTotals(){
+  const {c,w} = getTotals();
+  totalsEl.textContent = `${c} correct • ${w} wrong`;
+}
+
+/** 5) MODE SWITCH **/
+function setMode(nextMode){
+  mode = nextMode;
+  const isQuiz = mode === "quiz";
+  browseWrap.style.display = isQuiz ? "none" : "block";
+  quizWrap.style.display = isQuiz ? "block" : "none";
+  modeBtn.textContent = isQuiz ? "Switch to Browse" : "Switch to Quiz";
+  if (isQuiz) next(); else renderBrowse();
+}
+
+/** 6) EVENTS **/
+qEl.addEventListener("input", () => mode === "quiz" ? next() : renderBrowse());
+typeEl.addEventListener("change", () => mode === "quiz" ? next() : renderBrowse());
+
+modeBtn.addEventListener("click", () => setMode(mode === "browse" ? "quiz" : "browse"));
+resetBtn.addEventListener("click", () => {
+  if (confirm("Clear saved stats?")) clearStats();
+});
+
+checkBtn.addEventListener("click", check);
+revealBtn.addEventListener("click", reveal);
+nextBtn.addEventListener("click", next);
+answerEl.addEventListener("keydown", (e) => { if (e.key === "Enter") check(); });
+
+/** 7) HELPERS **/
+function escapeHtml(str){
+  return (str ?? "").toString()
+    .replaceAll("&","&amp;")
+    .replaceAll("<","&lt;")
+    .replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;")
+    .replaceAll("'","&#039;");
+}
+
+/** init **/
+renderBrowse();
+updateTotals();
+</script>
+</body>
+</html>
